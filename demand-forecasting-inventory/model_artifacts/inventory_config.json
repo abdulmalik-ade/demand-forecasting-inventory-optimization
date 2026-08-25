@@ -1,0 +1,9 @@
+{
+    "lead_time_days": 7,
+    "service_level": 0.95,
+    "holding_cost_per_unit": 0.1,
+    "ordering_cost": 50.0,
+    "current_inventory_initial_sim": 100,
+    "review_period_days": 7,
+    "stockout_cost_per_unit": 2.0
+}
