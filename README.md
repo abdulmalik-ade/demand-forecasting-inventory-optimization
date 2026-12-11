@@ -1,63 +1,19 @@
 # Demand Forecasting and Inventory Optimization Application
 
-This application provides interactive demand forecasts and inventory recommendations for various store-item combinations using a pre-trained XGBoost model.
+An interactive Streamlit application that uses a trained XGBoost regressor to generate recursive multi-day sales forecasts per store and item, then calculates Demand During Lead Time (DDLT), Safety Stock, Reorder Point, and Economic Order Quantity (EOQ)[cite: 15, 16].
 
-## Table of Contents
+## Dashboard Preview
 
-- [Features](#features)
-- [Prerequisites](#prerequisites)
-- [Setup and Installation](#setup-and-installation)
-- [Running the Application](#running-the-application)
-- [Project Structure](#project-structure)
-- [Model Details](#model-details)
+![Demand Forecasting and Inventory Optimization Dashboard](Demand%20Forecasting.jpg)
 
-## Features
+## Overview
 
--   **Interactive Store/Item Selection**: Users can select specific stores and items to view their forecasts and recommendations.
--   **Demand Forecasting**: Generates future sales forecasts using a trained XGBoost model.
--   **Inventory Recommendations**: Provides optimal Reorder Points and Economic Order Quantities based on forecasts and configurable inventory parameters.
--   **Visualization**: Displays historical sales data for context.
+Retail and supply chain teams need store- and item-level demand estimates alongside replenishment thresholds to balance stock availability against holding and ordering costs[cite: 16]. This dashboard combines historical sales context, recursive time-series forecasting with calendar, lag, and rolling features, interactive Plotly charts, and CSV export[cite: 16].
 
-## Prerequisites
+## Key Features
 
-Before you begin, ensure you have the following installed:
-
--   Python 3.8+
--   `pip` (Python package installer)
-
-## Setup and Installation
-
-1.  **Clone the repository (if applicable) or ensure all project files are in the same directory:**
-
-    ```bash
-    # If using Git
-    git clone <repository-url>
-    cd <project-directory>
-    ```
-
-2.  **Create a virtual environment (recommended):**
-
-    ```bash
-    python -m venv venv
-    source venv/bin/activate  # On Windows, use `venv\Scripts\activate`
-    ```
-
-3.  **Install the required Python packages:**
-
-    ```bash
-    pip install -r requirements.txt
-    ```
-
-4.  **Ensure model artifacts are present:**
-
-    The application requires pre-trained model artifacts and configuration files. Make sure the `model_artifacts` directory is present in the root directory and contains the following files:
-    -   `model.pkl`
-    -   `feature_config.json`
-    -   `inventory_config.json`
-    -   `metadata.json`
-
-    These files are generated during the model training and saving phases of the project.
-
-5.  **Ensure raw data is present:**
-
-    Place `train.csv` and `test.csv` in the root directory. These are the datasets used for training and for generating future forecast dates.
+* Interactive selection of Store ID, Item ID, and forecast horizon[cite: 16].
+* Configurable inventory parameters for lead time, service level, daily holding cost per unit, and per-order ordering cost[cite: 16].
+* Recursive multi-day forecasting using calendar features, lag features (`1, 7, 14, 28, 30, 365`), and shifted rolling window statistics (`7, 14, 28, 30`).
+* Inventory metrics covering Demand During Lead Time, Safety Stock, Reorder Point, Economic Order Quantity (EOQ), horizon total demand, and stockout risk[cite: 16].
+* Interactive Plotly line and bar charts plus a daily forecast table with CSV download[cite: 16].
