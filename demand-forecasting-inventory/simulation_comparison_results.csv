@@ -1,3 +1,0 @@
-scenario,total_demand_simulated,total_units_ordered,total_orders_placed,total_stockout_units,average_inventory,ending_inventory,estimated_holding_cost,estimated_ordering_cost,estimated_stockout_cost,total_estimated_inventory_cost
-Scenario A: Simple Replenishment,1174.663,1254,11,0.0,123.008896,65.3363,1165.8136,550.0,0.0,1715.8136
-Scenario B: Forecast-Based Replenishment,1174.663,1026,9,162.66366577148438,53.415268,0.0,531.3375,450.0,325.32733154296875,1306.6648
