@@ -4,7 +4,6 @@ import numpy as np
 import joblib
 import json
 import plotly.express as px
-import plotly.graph_objects as go
 from scipy.stats import norm
 
 st.set_page_config(
@@ -58,7 +57,6 @@ def load_artifacts():
         with open(f"{ARTIFACTS_DIR}/metadata.json", "r") as f:
             metadata = json.load(f)
 
-        # Prefer train_data_for_dashboard.csv if present, otherwise fall back to train.csv
         data_file = "train_data_for_dashboard.csv"
         try:
             hist_df = pd.read_csv(data_file)
@@ -66,8 +64,8 @@ def load_artifacts():
             hist_df = pd.read_csv("train.csv")
 
         hist_df["date"] = pd.to_datetime(hist_df["date"])
-        hist_df["store"] = hist_df["store"].astype(str)
-        hist_df["item"] = hist_df["item"].astype(str)
+        hist_df["store"] = pd.to_numeric(hist_df["store"], errors="coerce").fillna(0).astype(int)
+        hist_df["item"] = pd.to_numeric(hist_df["item"], errors="coerce").fillna(0).astype(int)
         hist_df = hist_df.sort_values(["store", "item", "date"]).reset_index(drop=True)
 
         return model, feature_cols, inventory_config, metadata, hist_df
@@ -86,8 +84,8 @@ def run_recursive_forecast(
     """Predict day-by-day so lag and rolling features update using prior predictions."""
     working = hist_series_df[["date", "store", "item", "sales"]].sort_values("date").copy()
     last_date = working["date"].max()
-    store_val = working["store"].iloc[-1]
-    item_val = working["item"].iloc[-1]
+    store_val = int(working["store"].iloc[-1])
+    item_val = int(working["item"].iloc[-1])
 
     future_dates = pd.date_range(
         start=last_date + pd.Timedelta(days=1),
@@ -95,7 +93,6 @@ def run_recursive_forecast(
         freq="D",
     )
 
-    # Append empty future rows once, then fill 'sales' step-by-step
     future_rows = pd.DataFrame({
         "date": future_dates,
         "store": store_val,
@@ -108,7 +105,17 @@ def run_recursive_forecast(
     for f_date in future_dates:
         feat_df = add_features_for_series(full_df)
         row_mask = feat_df["date"] == f_date
-        X_step = feat_df.loc[row_mask, feature_cols].fillna(0.0)
+
+        X_step = feat_df.loc[row_mask, feature_cols].copy()
+        for col in ["store", "item"]:
+            if col in X_step.columns:
+                X_step[col] = pd.to_numeric(X_step[col], errors="coerce").fillna(0).astype(int)
+        for col in X_step.columns:
+            if X_step[col].dtype == "object" or str(X_step[col].dtype).startswith("string"):
+                X_step[col] = pd.to_numeric(X_step[col], errors="coerce").fillna(0.0)
+            else:
+                X_step[col] = X_step[col].fillna(0.0)
+
         y_hat = float(max(0.0, _model.predict(X_step)[0]))
 
         full_df.loc[full_df["date"] == f_date, "sales"] = y_hat
@@ -128,7 +135,7 @@ all_stores = sorted(hist_df["store"].unique())
 all_items = sorted(hist_df["item"].unique())
 
 # --- Sidebar Controls ---
-st.sidebar.header("⚙️ User Selections")
+st.sidebar.header("User Selections")
 selected_store = st.sidebar.selectbox("Select Store ID", all_stores)
 selected_item = st.sidebar.selectbox("Select Item ID", all_items)
 forecast_horizon_days = st.sidebar.slider("Forecast Horizon (days)", min_value=7, max_value=180, value=90)
@@ -161,7 +168,7 @@ ordering_cost = st.sidebar.number_input(
 )
 
 # --- Main Content ---
-st.title("🚀 Demand Forecasting & Inventory Optimization")
+st.title("Demand Forecasting & Inventory Optimization")
 st.caption("Recursive time-series demand forecasting paired with reorder point, safety stock, and EOQ inventory optimization.")
 
 series_df = hist_df[
@@ -177,10 +184,9 @@ forecast_df = run_recursive_forecast(model, series_df, feature_cols, forecast_ho
 start_str = forecast_df["date"].min().strftime("%Y-%m-%d")
 end_str = forecast_df["date"].max().strftime("%Y-%m-%d")
 
-st.subheader(f"📈 Demand Forecast: Store {selected_store} · Item {selected_item}")
+st.subheader(f"Demand Forecast: Store {selected_store} | Item {selected_item}")
 st.write(f"Forecast window: **{start_str}** to **{end_str}** ({forecast_horizon_days} days).")
 
-# Combine recent history (last 60 days) + forecast for context chart
 recent_hist = series_df.tail(60)[["date", "sales"]].rename(columns={"sales": "units"})
 recent_hist["type"] = "Historical Sales"
 
@@ -201,7 +207,7 @@ fig_forecast.update_layout(hovermode="x unified", height=380)
 st.plotly_chart(fig_forecast, use_container_width=True)
 
 # --- Inventory Optimization ---
-st.subheader("📦 Inventory Recommendations")
+st.subheader("Inventory Recommendations")
 
 avg_daily_forecast = float(forecast_df["forecasted_sales"].mean())
 total_horizon_demand = float(forecast_df["forecasted_sales"].sum())
@@ -230,7 +236,6 @@ m6.metric("Horizon Total Demand", f"{total_horizon_demand:.0f} units")
 m7.metric("Target Service Level", f"{service_level * 100:.0f}%")
 m8.metric("Stockout Risk", f"{(1.0 - service_level) * 100:.2f}%")
 
-# Policy comparison bar chart
 policy_df = pd.DataFrame({
     "Inventory Metric": ["DDLT", "Safety Stock", "Reorder Point", "EOQ"],
     "Units": [round(ddlt, 1), safety_stock, reorder_point, eoq],
