@@ -194,6 +194,7 @@ fut_plot = forecast_df[["date", "forecasted_sales"]].rename(columns={"forecasted
 fut_plot["type"] = "Forecasted Demand"
 
 combined_plot_df = pd.concat([recent_hist, fut_plot], ignore_index=True)
+max_units = max(1.0, float(combined_plot_df["units"].max()) * 1.15)
 
 fig_forecast = px.line(
     combined_plot_df,
@@ -203,7 +204,11 @@ fig_forecast = px.line(
     title=f"Recent History (60d) & {forecast_horizon_days}-Day Demand Forecast",
     labels={"units": "Units / Day", "date": "Date", "type": "Series"},
 )
-fig_forecast.update_layout(hovermode="x unified", height=380)
+fig_forecast.update_layout(
+    hovermode="x unified",
+    height=380,
+    yaxis=dict(range=[0, max_units]),
+)
 st.plotly_chart(fig_forecast, use_container_width=True)
 
 # --- Inventory Optimization ---
@@ -260,7 +265,15 @@ with st.expander("View Daily Forecast Table & CSV Export"):
         mime="text/csv",
     )
 
-# --- Sidebar Metadata ---
+# --- Compact Sidebar Metadata ---
 st.sidebar.markdown("---")
 st.sidebar.subheader("Model & Project Metadata")
-st.sidebar.json(metadata)
+if isinstance(metadata, dict):
+    if "model_name" in metadata:
+        st.sidebar.caption(f"**Model:** {metadata['model_name']}")
+    if "target_variable" in metadata:
+        st.sidebar.caption(f"**Target:** `{metadata['target_variable']}`")
+    if "forecast_horizon" in metadata:
+        st.sidebar.caption(f"**Horizon:** {metadata['forecast_horizon']}")
+    with st.sidebar.expander("Full Metadata Details"):
+        st.json(metadata)
