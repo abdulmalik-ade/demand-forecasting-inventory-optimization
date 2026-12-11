@@ -14,6 +14,7 @@ st.set_page_config(
 ARTIFACTS_DIR = "model_artifacts"
 LAGS = [1, 7, 14, 28, 30, 365]
 WINDOWS = [7, 14, 28, 30]
+MAX_LOOKBACK = 400
 
 
 def add_features_for_series(df: pd.DataFrame) -> pd.DataFrame:
@@ -43,7 +44,7 @@ def add_features_for_series(df: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-@st.cache_resource(show_spinner="Loading trained forecasting model...")
+@st.cache_resource(show_spinner=False)
 def load_artifacts():
     try:
         model = joblib.load(f"{ARTIFACTS_DIR}/model.pkl")
@@ -74,15 +75,15 @@ def load_artifacts():
         st.stop()
 
 
-@st.cache_data(show_spinner="Generating recursive multi-day forecast...")
+@st.cache_data(show_spinner=False)
 def run_recursive_forecast(
     _model,
     hist_series_df: pd.DataFrame,
     feature_cols: list,
     horizon_days: int,
 ) -> pd.DataFrame:
-    """Predict day-by-day so lag and rolling features update using prior predictions."""
-    working = hist_series_df[["date", "store", "item", "sales"]].sort_values("date").copy()
+    """Predict day-by-day using a trailing lookback window so lag/rolling features stay fast."""
+    working = hist_series_df[["date", "store", "item", "sales"]].sort_values("date").tail(MAX_LOOKBACK).copy()
     last_date = working["date"].max()
     store_val = int(working["store"].iloc[-1])
     item_val = int(working["item"].iloc[-1])
@@ -102,11 +103,11 @@ def run_recursive_forecast(
     full_df = pd.concat([working, future_rows], ignore_index=True)
 
     preds = []
-    for f_date in future_dates:
-        feat_df = add_features_for_series(full_df)
-        row_mask = feat_df["date"] == f_date
+    for idx, f_date in enumerate(future_dates):
+        window_slice = full_df.iloc[max(0, len(working) + idx - MAX_LOOKBACK): len(working) + idx + 1]
+        feat_df = add_features_for_series(window_slice)
+        X_step = feat_df.loc[feat_df["date"] == f_date, feature_cols].copy()
 
-        X_step = feat_df.loc[row_mask, feature_cols].copy()
         for col in ["store", "item"]:
             if col in X_step.columns:
                 X_step[col] = pd.to_numeric(X_step[col], errors="coerce").fillna(0).astype(int)
@@ -117,7 +118,6 @@ def run_recursive_forecast(
                 X_step[col] = X_step[col].fillna(0.0)
 
         y_hat = float(max(0.0, _model.predict(X_step)[0]))
-
         full_df.loc[full_df["date"] == f_date, "sales"] = y_hat
         preds.append({
             "date": f_date,
