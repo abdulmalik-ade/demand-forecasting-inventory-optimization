@@ -4,7 +4,7 @@ An interactive Streamlit application that uses a trained XGBoost regressor to ge
 
 ## Dashboard Preview
 
-![Demand Forecasting and Inventory Optimization Dashboard](Demand%20Forecasting.jpg)
+![demand-forecasting-inventory-optimization](Demand%20Forecasting.jpg)
 
 ## Overview
 
